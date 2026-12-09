@@ -87,3 +87,6 @@ the gain lowered one step after about 1.5 s of sustained clipping.
 
 `samples/` holds short IQ captures of real transmissions (complex64, 1.024 Msps) and `truth.csv` with the
 expected results.
+
+## License
+MIT. See `LICENSE`.
