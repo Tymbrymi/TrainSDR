@@ -1,5 +1,4 @@
 trainsdr.toml
-gain.txt
 last_reboot.txt
 __pycache__/
 *.pyc

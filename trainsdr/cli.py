@@ -14,7 +14,7 @@ def main(argv=None):
     d.add_argument("--rate", type=float, default=1_024_000)
     b = sub.add_parser("benchmark", help="decode the sample captures and compare with truth.csv")
     b.add_argument("dir", nargs="?", default="samples")
-    c = sub.add_parser("calibrate", help="measure the noise floor per gain step, pick and save a gain")
+    c = sub.add_parser("calibrate", help="measure the noise floor per gain step and suggest a gain")
     c.add_argument("--target", type=float, default=None, help="target quiet noise power (default ~1.2e-4)")
     sub.add_parser("config", help="show the effective settings")
     sub.add_parser("test-mqtt", help="publish a test message")
@@ -56,9 +56,10 @@ def main(argv=None):
         from . import calibrate
         rows = calibrate.measure(cfg.sdr.freq_hz, ppm=cfg.sdr.ppm)
         g = calibrate.pick(rows, a.target or calibrate.TARGET_POWER)
-        cfg.gain_file.parent.mkdir(parents=True, exist_ok=True)
-        calibrate.save_gain(g, cfg.gain_file)
-        print(f"calibrated gain: {g} dB (saved to {cfg.gain_file})")
+        print()
+        print(f"Suggested gain: {g} dB. To use it, set this under [sdr] in your config file:")
+        print()
+        print(f"    gain = {g}")
     elif a.cmd == "run":
         listen(cfg, publish=not a.no_mqtt)
     return 0
@@ -66,17 +67,11 @@ def main(argv=None):
 
 def listen(cfg, publish=True):
     from . import service, system
-    from .calibrate import load_gain
     from .health import HealthMonitor
     from .sources import RtlSdrSource
 
     log = logging.getLogger("trainsdr")
     gain = cfg.sdr.gain
-    if gain == "calibrated":
-        saved = load_gain(cfg.gain_file)
-        if saved is None:
-            log.warning("no calibrated gain in %s; using auto (run 'trainsdr calibrate')", cfg.gain_file)
-        gain = "auto" if saved is None else saved
     log.info("listener %s, gain %s, version %s", cfg.listener.id, gain, system.version())
 
     publisher = None

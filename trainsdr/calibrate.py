@@ -63,19 +63,3 @@ def pick(rows, target=TARGET_POWER):
         if quiet and power >= target:
             return g
     return rows[-1][0]
-
-
-GAIN_FILE = "trainsdr_gain.txt"
-
-
-def save_gain(g, path=GAIN_FILE):
-    with open(path, "w") as f:
-        f.write(f"{g}\n")
-
-
-def load_gain(path=GAIN_FILE):
-    """Saved calibrated gain in dB, or None."""
-    try:
-        return float(open(path).read().strip())
-    except (OSError, ValueError):
-        return None

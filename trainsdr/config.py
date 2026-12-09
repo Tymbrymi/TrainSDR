@@ -23,7 +23,7 @@ class Listener:
 class Sdr:
     freq_hz: int = 457_937_500
     ppm: int = 0
-    gain: object = "calibrated"  # "calibrated", "auto" or dB
+    gain: object = "auto"  # "auto" or dB
     clip_stepdown: bool = False
 
 
@@ -70,10 +70,6 @@ class Config:
     storage: Storage = field(default_factory=Storage)
     path: object = None  # the file that was read, if any
 
-    @property
-    def gain_file(self):
-        return Path(self.storage.state_dir) / "gain.txt"
-
     def describe(self):
         """Effective settings as text, with the password masked."""
         lines = [f"# from {self.path or 'built-in defaults'}"]
@@ -104,9 +100,9 @@ def find(explicit=None, env=os.environ):
 
 def _check(where, key, value, default):
     if key == "gain":
-        if value in ("calibrated", "auto") or (isinstance(value, (int, float)) and not isinstance(value, bool)):
+        if value == "auto" or (isinstance(value, (int, float)) and not isinstance(value, bool)):
             return value
-        raise ConfigError(f'{where}: gain must be "calibrated", "auto" or a number, not {value!r}')
+        raise ConfigError(f'{where}: gain must be "auto" or a number, not {value!r}')
     want = type(default)
     if want is float and type(value) is int:
         return float(value)

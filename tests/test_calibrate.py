@@ -16,10 +16,3 @@ def test_pick_falls_back_to_highest():
 def test_pick_ignores_rows_without_quiet_chunks():
     rows = [(10.0, float("nan"), 0.5, 0), (20.0, 2e-4, .1, 5)]
     assert calibrate.pick(rows) == 20.0
-
-
-def test_save_load_gain(tmp_path):
-    f = tmp_path / "g.txt"
-    assert calibrate.load_gain(f) is None
-    calibrate.save_gain(42.1, f)
-    assert calibrate.load_gain(f) == 42.1

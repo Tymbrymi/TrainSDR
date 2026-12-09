@@ -83,7 +83,7 @@ def test_test_message_leaves_status_alone(tmp_path):
 def test_config_precedence_and_masking(tmp_path):
     cfg = make(tmp_path)
     assert cfg.detect.snr_threshold == 6.0 and cfg.listener.name == "TrainSDR remote1"
-    assert cfg.gain_file == tmp_path / "gain.txt"
+    assert cfg.sdr.gain == "auto"
     assert "s3cret" not in cfg.describe()
     env = {"TRAINSDR_MQTT_PASSWORD": "from-env"}
     assert config.load(tmp_path / "trainsdr.toml", env=env).mqtt.password == "from-env"
@@ -94,6 +94,7 @@ def test_config_precedence_and_masking(tmp_path):
     ("[detcet]\nsnr_threshold = 6\n", "detcet"),
     ('[mqtt]\nport = "1883"\n', "port"),
     ('[sdr]\ngain = "high"\n', "gain"),
+    ('[sdr]\ngain = "calibrated"\n', "gain"),
     ('[listener]\nid = "my box"\n', "listener.id"),
 ])
 def test_config_mistakes_are_named(tmp_path, text, word):

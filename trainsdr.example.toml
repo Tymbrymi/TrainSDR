@@ -8,7 +8,7 @@ name = "TrainSDR remote1"      # HA device name
 [sdr]
 freq_hz = 457_937_500
 ppm = 0                        # frequency correction for this dongle
-gain = "calibrated"            # "calibrated" (from state_dir/gain.txt), "auto", or a dB value
+gain = "auto"                  # "auto", or the dB value that "trainsdr calibrate" suggests, e.g. 49.6
 clip_stepdown = false          # lower the gain one step after sustained ADC clipping
 
 [detect]
@@ -31,4 +31,4 @@ reboot_after_s = 1800
 reboot_command = ""            # e.g. "sudo -n /usr/bin/systemctl reboot"; empty = never reboot
 
 [storage]
-state_dir = "/var/lib/trainsdr"   # calibrated gain and last reboot time; relative = next to this file
+state_dir = "/var/lib/trainsdr"   # last reboot time; relative = next to this file

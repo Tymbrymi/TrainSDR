@@ -23,7 +23,8 @@ Check that receiving these signals is allowed where you live.
 2. Copy `trainsdr.example.toml` to `trainsdr.toml` and fill in the listener name and MQTT broker.
    Check it with `trainsdr config`.
 3. In Home Assistant, add the automations in `ha/automations.yaml` (instructions are at the top of the file).
-4. `trainsdr calibrate` (with no train passing), `trainsdr test-mqtt`, then `trainsdr run`.
+4. `trainsdr calibrate` (with no train passing) and put the gain it suggests in the config.
+5. `trainsdr test-mqtt`, then `trainsdr run`.
 
 Commands: `run` (`--no-mqtt` only logs), `calibrate`, `config`, `test-mqtt`, `decode-file`, `benchmark`.
 `--config PATH` goes before the command.
@@ -75,7 +76,8 @@ Run once per location, and again if you move the antenna:
     trainsdr calibrate
 
 It steps through the tuner gains, measures the quiet noise power at each, picks the lowest gain whose noise
-reaches about 1 ADC count rms (or the highest step if none does), and saves it to `state_dir/gain.txt`.
+reaches about 1 ADC count rms (or the highest step if none does), and prints it. Put it in the config as
+`gain` under `[sdr]`. Without that, the dongle's automatic gain is used.
 
 While running, a warning is logged if more than 0.1% of samples saturate. Set `sdr.clip_stepdown = true` to have
 the gain lowered one step after about 1.5 s of sustained clipping.
