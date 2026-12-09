@@ -1,0 +1,21 @@
+# /etc/systemd/system/trainsdr.service
+# To allow the recovery reboot, add /etc/sudoers.d/trainsdr containing:
+#   trainsdr ALL=(root) NOPASSWD: /usr/bin/systemctl reboot
+[Unit]
+Description=TrainSDR end-of-train listener
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+User=trainsdr
+SupplementaryGroups=plugdev
+StateDirectory=trainsdr
+WorkingDirectory=/opt/trainsdr
+ExecStart=/opt/trainsdr/.venv/bin/trainsdr run
+Restart=always
+RestartSec=10
+WatchdogSec=120
+
+[Install]
+WantedBy=multi-user.target

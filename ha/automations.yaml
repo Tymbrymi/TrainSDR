@@ -1,0 +1,115 @@
+# TrainSDR automations for Home Assistant.
+#
+# 1. Create a Text helper (Settings > Devices & services > Helpers) with entity ID
+#    input_text.trainsdr_seen and maximum length 255.
+# 2. Replace notify.YOUR_PHONE with your notify entity.
+# 3. In the last two automations, list the entities of your listeners.
+# 4. Paste into automations.yaml (or one at a time into the automation editor in YAML mode).
+
+- id: trainsdr_train_alert
+  alias: "TrainSDR: train alert"
+  mode: queued        # two listeners can report together: handle events one after the other
+  max: 50
+  triggers:
+    - trigger: mqtt
+      topic: trainsdr/+/event
+  # Everything is checked in the actions: automation-level conditions run before queueing.
+  actions:
+    - variables:
+        listener: "{{ trigger.topic.split('/')[1] }}"
+        unit: "u{{ trigger.payload_json.unit_id }}"
+        now_ts: "{{ as_timestamp(now()) | int }}"
+    - variables:
+        # "u5831=1765200000;u5000=1765200100": units alerted in the last 30 minutes
+        recent: >-
+          {% set ns = namespace(keep=[]) %}
+          {% for p in states('input_text.trainsdr_seen').split(';')
+             if '=' in p and now_ts - (p.split('=')[1] | int(0)) < 1800 %}
+          {% set ns.keep = ns.keep + [p] %}
+          {% endfor %}
+          {{ ns.keep | join(';') }}
+    - condition: template
+      value_template: >-
+        {{ (unit ~ '=') not in recent and now_ts - as_timestamp(trigger.payload_json.ts) < 900 }}
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.trainsdr_seen
+      data:
+        value: "{{ (recent.split(';') + [unit ~ '=' ~ now_ts]) | select | join(';') }}"
+    - action: notify.send_message
+      target:
+        entity_id: notify.YOUR_PHONE
+      data:
+        title: "End-of-train {{ trigger.payload_json.unit_id }} at {{ listener }}"
+        message: >-
+          Brake pressure {{ trigger.payload_json.brake_pressure }} psi,
+          {{ 'moving' if trigger.payload_json.motion else 'stopped' }}
+
+- id: trainsdr_test
+  alias: "TrainSDR: test message"
+  triggers:
+    - trigger: mqtt
+      topic: trainsdr/+/test
+  actions:
+    - action: notify.send_message
+      target:
+        entity_id: notify.YOUR_PHONE
+      data:
+        title: "TrainSDR test"
+        message: "Test from {{ trigger.topic.split('/')[1] }}: connection OK"
+
+- id: trainsdr_listener_offline
+  alias: "TrainSDR: listener offline and back"
+  mode: parallel
+  triggers:
+    - trigger: state
+      id: offline
+      entity_id: &online
+        - binary_sensor.trainsdr_remote1_online
+      to: "off"
+      for: "00:10:00"
+    - trigger: state
+      id: back
+      entity_id: *online
+      from: "off"
+      to: "on"
+  conditions:
+    - condition: template
+      value_template: >-
+        {{ trigger.id == 'offline' or
+           (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() >= 600 }}
+  actions:
+    - action: notify.send_message
+      target:
+        entity_id: notify.YOUR_PHONE
+      data:
+        title: "TrainSDR {{ 'is offline' if trigger.id == 'offline' else 'is back online' }}"
+        message: "{{ trigger.to_state.name }}"
+
+- id: trainsdr_sdr_down
+  alias: "TrainSDR: SDR down and recovered"
+  mode: parallel
+  triggers:
+    - trigger: state
+      id: down
+      entity_id: &sdr
+        - binary_sensor.trainsdr_remote1_sdr_receiving
+      to: "off"
+      for: "00:05:00"
+    - trigger: state
+      id: recovered
+      entity_id: *sdr
+      from: "off"
+      to: "on"
+  conditions:
+    - condition: template
+      value_template: >-
+        {{ trigger.id == 'down' or
+           (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() >= 300 }}
+  actions:
+    - action: notify.send_message
+      target:
+        entity_id: notify.YOUR_PHONE
+      data:
+        title: "TrainSDR {{ 'is not listening' if trigger.id == 'down' else 'is listening again' }}"
+        message: "{{ trigger.to_state.name }}"

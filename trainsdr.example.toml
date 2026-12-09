@@ -1,0 +1,34 @@
+# Copy to trainsdr.toml (dev PC) or /etc/trainsdr/trainsdr.toml (deployed box, chmod 600).
+# Check the result with: trainsdr config
+
+[listener]
+id = "remote1"                 # unique per box; used in MQTT topics and HA entity IDs (a-z, 0-9, _)
+name = "TrainSDR remote1"      # HA device name
+
+[sdr]
+freq_hz = 457_937_500
+ppm = 0                        # frequency correction for this dongle
+gain = "calibrated"            # "calibrated" (from state_dir/gain.txt), "auto", or a dB value
+clip_stepdown = false          # lower the gain one step after sustained ADC clipping
+
+[detect]
+snr_threshold = 6.0            # noise is ~4.6; real packets have decoded from bursts as weak as 6.2
+
+[mqtt]
+host = "homeassistant"         # host name or address of the MQTT broker
+port = 1883
+username = "trainsdr"
+password = ""                  # or set TRAINSDR_MQTT_PASSWORD
+discovery_prefix = "homeassistant"
+topic_prefix = "trainsdr"      # the HA automations assume "trainsdr"
+
+[health]
+heartbeat_s = 60
+
+[recovery]
+usb_reset_after_s = 60         # Linux only; repeats while the SDR stays down; 0 turns it off
+reboot_after_s = 1800
+reboot_command = ""            # e.g. "sudo -n /usr/bin/systemctl reboot"; empty = never reboot
+
+[storage]
+state_dir = "/var/lib/trainsdr"   # calibrated gain and last reboot time; relative = next to this file

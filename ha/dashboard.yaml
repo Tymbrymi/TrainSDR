@@ -1,0 +1,18 @@
+# Dashboard card for one listener: Edit dashboard > Add card > Manual, then paste.
+# Check the entity IDs on the listener's device page (Settings > Devices).
+type: vertical-stack
+cards:
+  - type: entities
+    title: TrainSDR remote1 - latest train
+    entities:
+      - sensor.trainsdr_remote1_last_unit_id
+      - sensor.trainsdr_remote1_times_received
+      - sensor.trainsdr_remote1_signal_strength
+      - sensor.trainsdr_remote1_last_brake_pressure
+      - sensor.trainsdr_remote1_last_seen
+  - type: history-graph
+    title: Signal strength and times received
+    hours_to_show: 1
+    entities:
+      - sensor.trainsdr_remote1_signal_strength
+      - sensor.trainsdr_remote1_times_received
