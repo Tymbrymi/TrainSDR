@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs or updates TrainSDR on Debian or Ubuntu, from a clone in /opt/trainsdr:
+# Sets up TrainSDR as a service on Debian or Ubuntu, or updates it, from a clone in /opt/trainsdr:
 #   sudo bash /opt/trainsdr/deploy/install.sh
 # Safe to run again. It never overwrites your config.
 #
@@ -7,7 +7,8 @@
 # It changes the system (see "What the installer changes" in README.md):
 #   - installs git and python3-venv with apt
 #   - creates the system account "trainsdr" (group plugdev), which runs the service
-#   - creates /opt/trainsdr/.venv, /etc/trainsdr/trainsdr.toml and the trainsdr systemd service
+#   - creates /etc/trainsdr/trainsdr.toml and the trainsdr systemd service
+#   - creates or updates /opt/trainsdr/.venv, as the owner of /opt/trainsdr
 #   - marks /opt/trainsdr as a safe directory for git, system-wide
 set -euo pipefail
 umask 022   # the trainsdr account must be able to read what is installed
@@ -30,8 +31,9 @@ apt-get update
 apt-get install -y git python3-venv
 
 say "Installing TrainSDR"
-[ -x "$APP/.venv/bin/pip" ] || python3 -m venv "$APP/.venv"
-"$APP/.venv/bin/pip" install -e "$APP"
+owner=$(stat -c %U "$APP")    # work as this user, so their files do not become root's
+[ -x "$APP/.venv/bin/pip" ] || runuser -u "$owner" -- python3 -m venv "$APP/.venv"
+runuser -u "$owner" -- "$APP/.venv/bin/pip" install --no-cache-dir -e "$APP"
 git config --system --get-all safe.directory 2>/dev/null | grep -qx "$APP" ||
     git config --system --add safe.directory "$APP"    # so the version shows in Home Assistant
 
@@ -39,7 +41,14 @@ id trainsdr >/dev/null 2>&1 || useradd --system --groups plugdev trainsdr
 usermod -aG plugdev trainsdr
 
 mkdir -p "$(dirname "$CONF")"
-[ -f "$CONF" ] || cp "$APP/trainsdr.example.toml" "$CONF"
+if [ ! -f "$CONF" ]; then
+    if [ -f "$APP/trainsdr.toml" ]; then
+        say "Using your $APP/trainsdr.toml as the service config"
+        cp "$APP/trainsdr.toml" "$CONF"
+    else
+        cp "$APP/trainsdr.example.toml" "$CONF"
+    fi
+fi
 chown trainsdr "$CONF"
 chmod 600 "$CONF"
 

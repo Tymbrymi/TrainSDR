@@ -65,24 +65,22 @@ is found (Ctrl-C ends the test).
     sudo reboot
     rtl_test
 
-**TrainSDR.** Choose one:
+**TrainSDR.** Install it in `/opt/trainsdr`, owned by your user:
 
-- **Run it by hand** (to try it out). No new account or service:
+    sudo mkdir /opt/trainsdr
+    sudo chown $USER /opt/trainsdr
+    git clone https://github.com/Tymbrymi/TrainSDR /opt/trainsdr
+    cd /opt/trainsdr
+    python3 -m venv .venv
+    . .venv/bin/activate
+    pip install -e .
 
-      git clone https://github.com/Tymbrymi/TrainSDR
-      cd TrainSDR
-      python3 -m venv .venv
-      . .venv/bin/activate
-      pip install -e .
-
-  Run the `trainsdr` commands below from the `TrainSDR` folder. In a new terminal, activate the environment
-  again first (`. .venv/bin/activate`).
-
-- **Run it as a service** (unattended, starts at boot): see [Running as a service](#running-as-a-service-linux).
+Run the `trainsdr` commands below from that folder. In a new terminal, go there and activate the environment
+again first (`cd /opt/trainsdr` and `. .venv/bin/activate`).
 
 ## Configuration
-Copy `trainsdr.example.toml` to `trainsdr.toml` (the service uses `/etc/trainsdr/trainsdr.toml` instead) and fill
-in the listener name and MQTT broker. Then:
+Copy `trainsdr.example.toml` to `trainsdr.toml` and fill in the listener name and MQTT broker. On Linux, also run
+`chmod 600 trainsdr.toml`, since it holds your MQTT password. Then:
 
     trainsdr config       # shows the settings in use, password hidden
     trainsdr test-mqtt    # sends a test message to the broker
@@ -91,6 +89,9 @@ in the listener name and MQTT broker. Then:
 In Home Assistant, add the automations in `ha/automations.yaml` (instructions are at the top of the file).
 
 ## Running
+TrainSDR is now installed. You can run it by hand on either system, or on Linux as a service.
+
+### By hand
 
     trainsdr run
 
@@ -100,41 +101,44 @@ It runs until you press Ctrl-C. You get alerts only while it is running and the 
 Other commands: `decode-file` (decode a saved capture) and `benchmark`. A config file elsewhere can be given with
 `--config PATH`, which goes before the command.
 
-## Running as a service (Linux)
-Install the driver first (above), then:
+### As a service (Linux)
+A service runs unattended and starts at boot. Stop any `trainsdr run` first, then:
 
-    sudo git clone https://github.com/Tymbrymi/TrainSDR /opt/trainsdr
     sudo bash /opt/trainsdr/deploy/install.sh
 
-Fill in the config, test the connection, and start the service:
+The service has its own config, `/etc/trainsdr/trainsdr.toml`. The first time, it is copied from your
+`trainsdr.toml` and the service starts. If you have not made one, fill in the service's config, test it and start
+the service:
 
     sudo nano /etc/trainsdr/trainsdr.toml
     sudo -u trainsdr /opt/trainsdr/.venv/bin/trainsdr --config /etc/trainsdr/trainsdr.toml test-mqtt
     sudo systemctl enable --now trainsdr
-    journalctl -u trainsdr -f
+
+Watch it with `journalctl -u trainsdr -f`. After this, change settings in the service's config, then run
+`sudo systemctl restart trainsdr`.
 
 Only one program can use the dongle at a time, so stop the service before running TrainSDR or `rtl_test` by hand
 (`sudo systemctl stop trainsdr`).
 
-To update later, run `sudo git -C /opt/trainsdr pull`, then the installer again. It keeps your config.
+To update later, run `git -C /opt/trainsdr pull`, then the installer again. It keeps your service config.
 
-### What the installer changes on your machine
+#### What the installer changes on your machine
 It runs as root, so read this (and the script) first.
 
 | Change | Detail |
 |---|---|
 | Packages (apt) | `git`, `python3-venv` |
 | **New account** | `trainsdr`, a system account with no password, in the `plugdev` group; the service runs as it |
-| Python | a virtual environment in `/opt/trainsdr/.venv`, with packages downloaded from PyPI |
+| Python | updates the virtual environment in `/opt/trainsdr/.venv`, with packages downloaded from PyPI |
 | Config | `/etc/trainsdr/trainsdr.toml`, readable only by `trainsdr` (and root); never overwritten |
 | Service | `/etc/systemd/system/trainsdr.service`; it keeps its state in `/var/lib/trainsdr` |
 | Git setting | marks `/opt/trainsdr` as a safe directory for all users |
 
-Once you have edited the config, running the installer again also enables the service at boot and restarts it.
-It does not install or remove any driver, reboot the machine, open any ports, or give the `trainsdr` account any
-`sudo` rights.
+Once the service config has your settings, running the installer also enables the service at boot and restarts
+it. It does not install or remove any driver, reboot the machine, open any ports, or give the `trainsdr` account
+any `sudo` rights.
 
-To remove TrainSDR and its account (this deletes your config too):
+To remove TrainSDR and its account (this deletes your config files too):
 
     sudo systemctl disable --now trainsdr
     sudo rm /etc/systemd/system/trainsdr.service
