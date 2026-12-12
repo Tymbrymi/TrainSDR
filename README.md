@@ -127,7 +127,6 @@ It runs as root, so read this (and the script) first.
 
 | Change | Detail |
 |---|---|
-| Packages (apt) | `git`, `python3-venv` |
 | **New account** | `trainsdr`, a system account with no password, in the `plugdev` group; the service runs as it |
 | Python | updates the virtual environment in `/opt/trainsdr/.venv`, with packages downloaded from PyPI |
 | Config | `/etc/trainsdr/trainsdr.toml`, readable only by `trainsdr` (and root); never overwritten |
@@ -135,7 +134,7 @@ It runs as root, so read this (and the script) first.
 | Git setting | marks `/opt/trainsdr` as a safe directory for all users |
 
 Once the service config has your settings, running the installer also enables the service at boot and restarts
-it. It does not install or remove any driver, reboot the machine, open any ports, or give the `trainsdr` account
+it. It does not install or remove any package or driver, reboot the machine, open any ports, or give the `trainsdr` account
 any `sudo` rights.
 
 To remove TrainSDR and its account (this deletes your config files too):
@@ -147,7 +146,7 @@ To remove TrainSDR and its account (this deletes your config files too):
     sudo rm -rf /opt/trainsdr /etc/trainsdr /var/lib/trainsdr
     sudo git config --system --unset-all safe.directory '^/opt/trainsdr$'
 
-The two apt packages stay. The driver is not touched.
+The driver and system packages are not touched.
 
 For a listener away from home, a VPN such as Tailscale lets it reach your broker without exposing anything to
 the internet. Do not put a Home Assistant access token on the listener; it does not need one.

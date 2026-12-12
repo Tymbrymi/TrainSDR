@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Sets up TrainSDR as a service on Debian or Ubuntu, or updates it, from a clone in /opt/trainsdr:
+# Sets up TrainSDR as a service on Debian or Ubuntu, or updates it, once it is installed in /opt/trainsdr:
 #   sudo bash /opt/trainsdr/deploy/install.sh
 # Safe to run again. It never overwrites your config.
 #
-# Install the RTL-SDR driver first (see README.md); this script does not touch drivers.
+# Install the RTL-SDR driver and TrainSDR first (see README.md); this script installs no packages or drivers.
 # It changes the system (see "What the installer changes" in README.md):
-#   - installs git and python3-venv with apt
 #   - creates the system account "trainsdr" (group plugdev), which runs the service
 #   - creates /etc/trainsdr/trainsdr.toml and the trainsdr systemd service
-#   - creates or updates /opt/trainsdr/.venv, as the owner of /opt/trainsdr
+#   - updates /opt/trainsdr/.venv, as the owner of /opt/trainsdr
 #   - marks /opt/trainsdr as a safe directory for git, system-wide
 set -euo pipefail
 umask 022   # the trainsdr account must be able to read what is installed
@@ -20,19 +19,14 @@ say() { printf '\n== %s\n' "$*"; }
 die() { echo "install.sh: $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run it with sudo"
-command -v apt-get >/dev/null || die "this script needs Debian or Ubuntu"
 [ "$(cd "$(dirname "$0")/.." && pwd -P)" = "$APP" ] ||
-    die "clone the repository to $APP first: sudo git clone <repository address> $APP"
+    die "TrainSDR must be installed in $APP (see README.md)"
 command -v python3 >/dev/null && python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
     die "Python 3.11 or newer is required"
+[ -x "$APP/.venv/bin/pip" ] || die "install TrainSDR first: there is no $APP/.venv (see README.md)"
 
-say "Installing packages"
-apt-get update
-apt-get install -y git python3-venv
-
-say "Installing TrainSDR"
+say "Updating TrainSDR"
 owner=$(stat -c %U "$APP")    # work as this user, so their files do not become root's
-[ -x "$APP/.venv/bin/pip" ] || runuser -u "$owner" -- python3 -m venv "$APP/.venv"
 runuser -u "$owner" -- "$APP/.venv/bin/pip" install --no-cache-dir -e "$APP"
 git config --system --get-all safe.directory 2>/dev/null | grep -qx "$APP" ||
     git config --system --add safe.directory "$APP"    # so the version shows in Home Assistant
