@@ -91,4 +91,4 @@ the gain lowered one step after about 1.5 s of sustained clipping.
 expected results.
 
 ## License
-MIT. See `LICENSE`.
+Copyright (c) 2026 John. GPL-3.0-or-later; see `LICENSE`.

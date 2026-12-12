@@ -3,7 +3,7 @@ name = "trainsdr"
 version = "0.3.0"
 description = "RTL-SDR end-of-train telemetry decoder publishing to Home Assistant over MQTT"
 requires-python = ">=3.11"
-license = "MIT"
+license = "GPL-3.0-or-later"
 dependencies = ["numpy", "scipy", "pyrtlsdr", "paho-mqtt>=2.0"]
 
 [project.optional-dependencies]
