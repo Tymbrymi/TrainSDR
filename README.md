@@ -56,32 +56,70 @@ very rarely (in a test on pure noise, 1 in 6,000 one-second windows reaching the
 ## Linux, unattended
 For Debian or Ubuntu with Python 3.11 or newer (`python3 --version`).
 
-1. Install the [RTL-SDR Blog driver](https://github.com/rtlsdrblog/rtl-sdr-blog). The V4 dongle needs it, and the
-   distribution's `librtlsdr0` package is not a substitute, so remove that first.
+### 1. Install the driver
+The V4 dongle needs the [RTL-SDR Blog driver](https://github.com/rtlsdrblog/rtl-sdr-blog). The installer does not
+do this for you.
 
-       sudo apt update
-       sudo apt install -y git python3-venv cmake build-essential libusb-1.0-0-dev pkg-config
-       sudo apt purge -y '^librtlsdr'
-       git clone https://github.com/rtlsdrblog/rtl-sdr-blog
-       mkdir rtl-sdr-blog/build && cd rtl-sdr-blog/build
-       cmake .. -DINSTALL_UDEV_RULES=ON
-       make
-       sudo make install
-       sudo cp ../rtl-sdr.rules /etc/udev/rules.d/
-       sudo ldconfig
+    sudo apt update
+    sudo apt install -y git cmake build-essential libusb-1.0-0-dev pkg-config
+    sudo apt purge '^librtlsdr'
 
-   If you have installed RTL-SDR drivers from source before, remove those as described on the driver's page.
-2. Stop the kernel's TV driver from claiming the dongle, reboot, and check that the dongle is found (Ctrl-C ends
-   the test).
+The last command removes the distribution's driver **and any programs that depend on it**. apt lists them and asks
+first. If you have installed RTL-SDR drivers from source before, remove those too, as described on the driver's page.
 
-       echo 'blacklist dvb_usb_rtl28xxu' | sudo tee /etc/modprobe.d/blacklist-dvb_usb_rtl28xxu.conf
-       sudo reboot
-       rtl_test
-3. Put the repository in `/opt/trainsdr`, create `.venv` there and `pip install -e .`. So that the version shows
-   in Home Assistant: `sudo git config --system --add safe.directory /opt/trainsdr`.
-4. `sudo useradd --system --groups plugdev trainsdr`; put the config in `/etc/trainsdr/trainsdr.toml`, mode 600,
-   owned by `trainsdr`, with `state_dir = "/var/lib/trainsdr"`.
-5. Install `deploy/trainsdr.service`, then `sudo systemctl enable --now trainsdr`.
+    git clone https://github.com/rtlsdrblog/rtl-sdr-blog
+    mkdir rtl-sdr-blog/build && cd rtl-sdr-blog/build
+    cmake .. -DINSTALL_UDEV_RULES=ON
+    make
+    sudo make install
+    sudo cp ../rtl-sdr.rules /etc/udev/rules.d/
+    sudo ldconfig
+
+Stop the kernel's TV driver from claiming the dongle, reboot, and check that the dongle is found (Ctrl-C ends the
+test).
+
+    echo 'blacklist dvb_usb_rtl28xxu' | sudo tee /etc/modprobe.d/blacklist-dvb_usb_rtl28xxu.conf
+    sudo reboot
+    rtl_test
+
+### 2. Install TrainSDR
+    sudo git clone https://github.com/Tymbrymi/TrainNotifier /opt/trainsdr
+    sudo bash /opt/trainsdr/deploy/install.sh
+
+Then fill in the listener name and MQTT broker, test the connection, and start the service:
+
+    sudo nano /etc/trainsdr/trainsdr.toml
+    sudo -u trainsdr /opt/trainsdr/.venv/bin/trainsdr --config /etc/trainsdr/trainsdr.toml test-mqtt
+    sudo systemctl enable --now trainsdr
+    journalctl -u trainsdr -f
+
+To update later, run `sudo git -C /opt/trainsdr pull`, then the installer again. It keeps your config.
+
+### What the installer changes on your machine
+It runs as root, so read this (and the script) first.
+
+| Change | Detail |
+|---|---|
+| Packages (apt) | `git`, `python3-venv` |
+| **New account** | `trainsdr`, a system account with no password, in the `plugdev` group; the service runs as it |
+| Python | a virtual environment in `/opt/trainsdr/.venv`, with packages downloaded from PyPI |
+| Config | `/etc/trainsdr/trainsdr.toml`, readable only by `trainsdr` (and root); never overwritten |
+| Service | `/etc/systemd/system/trainsdr.service`; it keeps its state in `/var/lib/trainsdr` |
+| Git setting | marks `/opt/trainsdr` as a safe directory for all users |
+
+Once you have edited the config, running the installer again also enables the service at boot and restarts it.
+It does not install or remove any driver, reboot the machine, open any ports, or give the `trainsdr` account any `sudo` rights.
+
+To remove TrainSDR and its account (this deletes your config too):
+
+    sudo systemctl disable --now trainsdr
+    sudo rm /etc/systemd/system/trainsdr.service
+    sudo systemctl daemon-reload
+    sudo userdel trainsdr
+    sudo rm -rf /opt/trainsdr /etc/trainsdr /var/lib/trainsdr
+    sudo git config --system --unset-all safe.directory '^/opt/trainsdr$'
+
+The two apt packages stay. The driver you installed in step 1 is not touched.
 
 For a listener away from home, a VPN such as Tailscale lets it reach your broker without exposing anything to
 the internet. Do not put a Home Assistant access token on the listener; it does not need one.
