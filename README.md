@@ -28,13 +28,13 @@ Follow the section for your computer: install the dongle's driver, then TrainSDR
    folder with its DLLs to your `PATH`.
 3. In PowerShell, with [Git](https://git-scm.com/) and Python installed:
 
-       git clone https://github.com/Tymbrymi/TrainNotifier
-       cd TrainNotifier
+       git clone https://github.com/Tymbrymi/TrainSDR
+       cd TrainSDR
        py -m venv .venv
        .venv\Scripts\Activate.ps1
        pip install -e .
 
-Run the `trainsdr` commands below from the `TrainNotifier` folder. In a new window, activate the environment
+Run the `trainsdr` commands below from the `TrainSDR` folder. In a new window, activate the environment
 again first (`.venv\Scripts\Activate.ps1`). If PowerShell will not run that script, use Command Prompt and
 `.venv\Scripts\activate.bat` instead.
 
@@ -69,13 +69,13 @@ is found (Ctrl-C ends the test).
 
 - **Run it by hand** (to try it out). No new account or service:
 
-      git clone https://github.com/Tymbrymi/TrainNotifier
-      cd TrainNotifier
+      git clone https://github.com/Tymbrymi/TrainSDR
+      cd TrainSDR
       python3 -m venv .venv
       . .venv/bin/activate
       pip install -e .
 
-  Run the `trainsdr` commands below from the `TrainNotifier` folder. In a new terminal, activate the environment
+  Run the `trainsdr` commands below from the `TrainSDR` folder. In a new terminal, activate the environment
   again first (`. .venv/bin/activate`).
 
 - **Run it as a service** (unattended, starts at boot): see [Running as a service](#running-as-a-service-linux).
@@ -103,7 +103,7 @@ Other commands: `decode-file` (decode a saved capture) and `benchmark`. A config
 ## Running as a service (Linux)
 Install the driver first (above), then:
 
-    sudo git clone https://github.com/Tymbrymi/TrainNotifier /opt/trainsdr
+    sudo git clone https://github.com/Tymbrymi/TrainSDR /opt/trainsdr
     sudo bash /opt/trainsdr/deploy/install.sh
 
 Fill in the config, test the connection, and start the service:
