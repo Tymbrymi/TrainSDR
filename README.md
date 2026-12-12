@@ -29,7 +29,9 @@ Check that receiving these signals is allowed where you live.
 Commands: `run` (`--no-mqtt` only logs), `calibrate`, `config`, `test-mqtt`, `decode-file`, `benchmark`.
 `--config PATH` goes before the command.
 
-On Windows, install the WinUSB driver for the dongle with [Zadig](https://zadig.akeo.ie/).
+On Windows, install the WinUSB driver for the dongle with [Zadig](https://zadig.akeo.ie/), then download the
+[RTL-SDR Blog driver release](https://github.com/rtlsdrblog/rtl-sdr-blog/releases) and put the folder with its DLLs
+on your `PATH`.
 
 ## What gets published
 Sensors appear in Home Assistant automatically (MQTT discovery), one device per listener.
@@ -52,10 +54,29 @@ Only packets that pass the protocol's error check are published. That check is n
 very rarely (in a test on pure noise, 1 in 6,000 one-second windows reaching the decoder).
 
 ## Linux, unattended
-1. `sudo apt install librtlsdr0 python3-venv git`
-2. Add the udev rule
-   `SUBSYSTEM=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2838", MODE="0666"`
-   and blacklist `dvb_usb_rtl28xxu` in `/etc/modprobe.d/rtl.conf`.
+For Debian or Ubuntu with Python 3.11 or newer (`python3 --version`).
+
+1. Install the [RTL-SDR Blog driver](https://github.com/rtlsdrblog/rtl-sdr-blog). The V4 dongle needs it, and the
+   distribution's `librtlsdr0` package is not a substitute, so remove that first.
+
+       sudo apt update
+       sudo apt install -y git python3-venv cmake build-essential libusb-1.0-0-dev pkg-config
+       sudo apt purge -y '^librtlsdr'
+       git clone https://github.com/rtlsdrblog/rtl-sdr-blog
+       mkdir rtl-sdr-blog/build && cd rtl-sdr-blog/build
+       cmake .. -DINSTALL_UDEV_RULES=ON
+       make
+       sudo make install
+       sudo cp ../rtl-sdr.rules /etc/udev/rules.d/
+       sudo ldconfig
+
+   If you have installed RTL-SDR drivers from source before, remove those as described on the driver's page.
+2. Stop the kernel's TV driver from claiming the dongle, reboot, and check that the dongle is found (Ctrl-C ends
+   the test).
+
+       echo 'blacklist dvb_usb_rtl28xxu' | sudo tee /etc/modprobe.d/blacklist-dvb_usb_rtl28xxu.conf
+       sudo reboot
+       rtl_test
 3. Put the repository in `/opt/trainsdr`, create `.venv` there and `pip install -e .`. So that the version shows
    in Home Assistant: `sudo git config --system --add safe.directory /opt/trainsdr`.
 4. `sudo useradd --system --groups plugdev trainsdr`; put the config in `/etc/trainsdr/trainsdr.toml`, mode 600,
