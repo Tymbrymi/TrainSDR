@@ -6,32 +6,147 @@ North American trains carry an **end-of-train (EOT) device** on the last car tha
 pressure and motion state on 457.9375 MHz. TrainSDR listens for it with an inexpensive RTL-SDR dongle, decodes
 it, and publishes it over MQTT. Home Assistant does the alerting.
 
-> **Status: early.** The decoder has been proven on live trains. The MQTT publishing, Home Assistant files,
-> Linux service and automatic recovery are covered by tests with stand-ins but have **not yet been run against a
-> real broker, Home Assistant or a Linux machine**.
+> **Status: early.** Decoding live trains and notifying through MQTT and Home Assistant have been proven with the
+> listener running on Windows. The Linux installer, service and automatic recovery have **not yet been run on a
+> real Linux machine**.
 
 ## What you need
 - An RTL-SDR dongle (developed with an RTL-SDR Blog V4) and an antenna for UHF. A quarter wave at this frequency
   is about 16 cm; mount it vertically, high up, with a view toward the tracks.
-- A computer near the tracks with Python 3.11 or newer (Linux for unattended use; Windows works for trying it).
+- A computer near the tracks, running Windows or Linux, with Python 3.11 or newer.
 - Home Assistant with an MQTT broker (for example the Mosquitto add-on).
 
 Check that receiving these signals is allowed where you live.
 
-## Setup
-1. `pip install -e .`
-2. Copy `trainsdr.example.toml` to `trainsdr.toml` and fill in the listener name and MQTT broker.
-   Check it with `trainsdr config`.
-3. In Home Assistant, add the automations in `ha/automations.yaml` (instructions are at the top of the file).
-4. `trainsdr calibrate` (with no train passing) and put the gain it suggests in the config.
-5. `trainsdr test-mqtt`, then `trainsdr run`.
+## Installation
+Follow the section for your computer: install the dongle's driver, then TrainSDR. Then continue with
+[Configuration](#configuration).
 
-Commands: `run` (`--no-mqtt` only logs), `calibrate`, `config`, `test-mqtt`, `decode-file`, `benchmark`.
-`--config PATH` goes before the command.
+### Windows
+1. Install the WinUSB driver for the dongle with [Zadig](https://zadig.akeo.ie/).
+2. Download the [RTL-SDR Blog driver release](https://github.com/rtlsdrblog/rtl-sdr-blog/releases) and add the
+   folder with its DLLs to your `PATH`.
+3. In PowerShell, with [Git](https://git-scm.com/) and Python installed:
 
-On Windows, install the WinUSB driver for the dongle with [Zadig](https://zadig.akeo.ie/), then download the
-[RTL-SDR Blog driver release](https://github.com/rtlsdrblog/rtl-sdr-blog/releases) and put the folder with its DLLs
-on your `PATH`.
+       git clone https://github.com/Tymbrymi/TrainNotifier
+       cd TrainNotifier
+       py -m venv .venv
+       .venv\Scripts\Activate.ps1
+       pip install -e .
+
+Run the `trainsdr` commands below from the `TrainNotifier` folder. In a new window, activate the environment
+again first (`.venv\Scripts\Activate.ps1`). If PowerShell will not run that script, use Command Prompt and
+`.venv\Scripts\activate.bat` instead.
+
+### Linux (Debian or Ubuntu)
+**Driver.** The V4 dongle needs the [RTL-SDR Blog driver](https://github.com/rtlsdrblog/rtl-sdr-blog).
+
+    sudo apt update
+    sudo apt install -y git python3-venv cmake build-essential libusb-1.0-0-dev pkg-config
+    sudo apt purge '^librtlsdr'
+
+The last command removes the distribution's driver **and any programs that depend on it**. apt lists them and asks
+first. If you have installed RTL-SDR drivers from source before, remove those too, as described on the driver's page.
+
+    git clone https://github.com/rtlsdrblog/rtl-sdr-blog
+    mkdir rtl-sdr-blog/build && cd rtl-sdr-blog/build
+    cmake .. -DINSTALL_UDEV_RULES=ON
+    make
+    sudo make install
+    sudo cp ../rtl-sdr.rules /etc/udev/rules.d/
+    sudo ldconfig
+    cd ~
+
+Stop the kernel's TV driver from claiming the dongle, let your user use it, and reboot. Then check that the dongle
+is found (Ctrl-C ends the test).
+
+    echo 'blacklist dvb_usb_rtl28xxu' | sudo tee /etc/modprobe.d/blacklist-dvb_usb_rtl28xxu.conf
+    sudo usermod -aG plugdev $USER
+    sudo reboot
+    rtl_test
+
+**TrainSDR.** Choose one:
+
+- **Run it by hand** (to try it out). No new account or service:
+
+      git clone https://github.com/Tymbrymi/TrainNotifier
+      cd TrainNotifier
+      python3 -m venv .venv
+      . .venv/bin/activate
+      pip install -e .
+
+  Run the `trainsdr` commands below from the `TrainNotifier` folder. In a new terminal, activate the environment
+  again first (`. .venv/bin/activate`).
+
+- **Run it as a service** (unattended, starts at boot): see [Running as a service](#running-as-a-service-linux).
+
+## Configuration
+Copy `trainsdr.example.toml` to `trainsdr.toml` (the service uses `/etc/trainsdr/trainsdr.toml` instead) and fill
+in the listener name and MQTT broker. Then:
+
+    trainsdr config       # shows the settings in use, password hidden
+    trainsdr test-mqtt    # sends a test message to the broker
+    trainsdr calibrate    # suggests a gain; see Gain calibration
+
+In Home Assistant, add the automations in `ha/automations.yaml` (instructions are at the top of the file).
+
+## Running
+
+    trainsdr run
+
+It runs until you press Ctrl-C. You get alerts only while it is running and the computer is awake.
+`trainsdr run --no-mqtt` only logs what it hears.
+
+Other commands: `decode-file` (decode a saved capture) and `benchmark`. A config file elsewhere can be given with
+`--config PATH`, which goes before the command.
+
+## Running as a service (Linux)
+Install the driver first (above), then:
+
+    sudo git clone https://github.com/Tymbrymi/TrainNotifier /opt/trainsdr
+    sudo bash /opt/trainsdr/deploy/install.sh
+
+Fill in the config, test the connection, and start the service:
+
+    sudo nano /etc/trainsdr/trainsdr.toml
+    sudo -u trainsdr /opt/trainsdr/.venv/bin/trainsdr --config /etc/trainsdr/trainsdr.toml test-mqtt
+    sudo systemctl enable --now trainsdr
+    journalctl -u trainsdr -f
+
+Only one program can use the dongle at a time, so stop the service before running TrainSDR or `rtl_test` by hand
+(`sudo systemctl stop trainsdr`).
+
+To update later, run `sudo git -C /opt/trainsdr pull`, then the installer again. It keeps your config.
+
+### What the installer changes on your machine
+It runs as root, so read this (and the script) first.
+
+| Change | Detail |
+|---|---|
+| Packages (apt) | `git`, `python3-venv` |
+| **New account** | `trainsdr`, a system account with no password, in the `plugdev` group; the service runs as it |
+| Python | a virtual environment in `/opt/trainsdr/.venv`, with packages downloaded from PyPI |
+| Config | `/etc/trainsdr/trainsdr.toml`, readable only by `trainsdr` (and root); never overwritten |
+| Service | `/etc/systemd/system/trainsdr.service`; it keeps its state in `/var/lib/trainsdr` |
+| Git setting | marks `/opt/trainsdr` as a safe directory for all users |
+
+Once you have edited the config, running the installer again also enables the service at boot and restarts it.
+It does not install or remove any driver, reboot the machine, open any ports, or give the `trainsdr` account any
+`sudo` rights.
+
+To remove TrainSDR and its account (this deletes your config too):
+
+    sudo systemctl disable --now trainsdr
+    sudo rm /etc/systemd/system/trainsdr.service
+    sudo systemctl daemon-reload
+    sudo userdel trainsdr
+    sudo rm -rf /opt/trainsdr /etc/trainsdr /var/lib/trainsdr
+    sudo git config --system --unset-all safe.directory '^/opt/trainsdr$'
+
+The two apt packages stay. The driver is not touched.
+
+For a listener away from home, a VPN such as Tailscale lets it reach your broker without exposing anything to
+the internet. Do not put a Home Assistant access token on the listener; it does not need one.
 
 ## What gets published
 Sensors appear in Home Assistant automatically (MQTT discovery), one device per listener.
@@ -53,84 +168,13 @@ showing the latest unit, its count and signal strength.
 Only packets that pass the protocol's error check are published. That check is not perfect: expect a false unit
 very rarely (in a test on pure noise, 1 in 6,000 one-second windows reaching the decoder).
 
-## Linux, unattended
-For Debian or Ubuntu with Python 3.11 or newer (`python3 --version`).
-
-### 1. Install the driver
-The V4 dongle needs the [RTL-SDR Blog driver](https://github.com/rtlsdrblog/rtl-sdr-blog). The installer does not
-do this for you.
-
-    sudo apt update
-    sudo apt install -y git cmake build-essential libusb-1.0-0-dev pkg-config
-    sudo apt purge '^librtlsdr'
-
-The last command removes the distribution's driver **and any programs that depend on it**. apt lists them and asks
-first. If you have installed RTL-SDR drivers from source before, remove those too, as described on the driver's page.
-
-    git clone https://github.com/rtlsdrblog/rtl-sdr-blog
-    mkdir rtl-sdr-blog/build && cd rtl-sdr-blog/build
-    cmake .. -DINSTALL_UDEV_RULES=ON
-    make
-    sudo make install
-    sudo cp ../rtl-sdr.rules /etc/udev/rules.d/
-    sudo ldconfig
-
-Stop the kernel's TV driver from claiming the dongle, reboot, and check that the dongle is found (Ctrl-C ends the
-test).
-
-    echo 'blacklist dvb_usb_rtl28xxu' | sudo tee /etc/modprobe.d/blacklist-dvb_usb_rtl28xxu.conf
-    sudo reboot
-    rtl_test
-
-### 2. Install TrainSDR
-    sudo git clone https://github.com/Tymbrymi/TrainNotifier /opt/trainsdr
-    sudo bash /opt/trainsdr/deploy/install.sh
-
-Then fill in the listener name and MQTT broker, test the connection, and start the service:
-
-    sudo nano /etc/trainsdr/trainsdr.toml
-    sudo -u trainsdr /opt/trainsdr/.venv/bin/trainsdr --config /etc/trainsdr/trainsdr.toml test-mqtt
-    sudo systemctl enable --now trainsdr
-    journalctl -u trainsdr -f
-
-To update later, run `sudo git -C /opt/trainsdr pull`, then the installer again. It keeps your config.
-
-### What the installer changes on your machine
-It runs as root, so read this (and the script) first.
-
-| Change | Detail |
-|---|---|
-| Packages (apt) | `git`, `python3-venv` |
-| **New account** | `trainsdr`, a system account with no password, in the `plugdev` group; the service runs as it |
-| Python | a virtual environment in `/opt/trainsdr/.venv`, with packages downloaded from PyPI |
-| Config | `/etc/trainsdr/trainsdr.toml`, readable only by `trainsdr` (and root); never overwritten |
-| Service | `/etc/systemd/system/trainsdr.service`; it keeps its state in `/var/lib/trainsdr` |
-| Git setting | marks `/opt/trainsdr` as a safe directory for all users |
-
-Once you have edited the config, running the installer again also enables the service at boot and restarts it.
-It does not install or remove any driver, reboot the machine, open any ports, or give the `trainsdr` account any `sudo` rights.
-
-To remove TrainSDR and its account (this deletes your config too):
-
-    sudo systemctl disable --now trainsdr
-    sudo rm /etc/systemd/system/trainsdr.service
-    sudo systemctl daemon-reload
-    sudo userdel trainsdr
-    sudo rm -rf /opt/trainsdr /etc/trainsdr /var/lib/trainsdr
-    sudo git config --system --unset-all safe.directory '^/opt/trainsdr$'
-
-The two apt packages stay. The driver you installed in step 1 is not touched.
-
-For a listener away from home, a VPN such as Tailscale lets it reach your broker without exposing anything to
-the internet. Do not put a Home Assistant access token on the listener; it does not need one.
-
 ## Health and recovery
 The listener reports whether the SDR is delivering data and sends a heartbeat; the broker marks it offline if it
 disappears. While the SDR is down it resets the USB device (Linux) and, if `recovery.reboot_command` is set,
 reboots after 30 minutes, at most once per 6 hours.
 
 ## Gain calibration
-Run once per location, and again if you move the antenna:
+Run once per location, with no train passing, and again if you move the antenna:
 
     trainsdr calibrate
 
@@ -141,13 +185,14 @@ reaches about 1 ADC count rms (or the highest step if none does), and prints it.
 While running, a warning is logged if more than 0.1% of samples saturate. Set `sdr.clip_stepdown = true` to have
 the gain lowered one step after about 1.5 s of sustained clipping.
 
-## Development
-    pip install -e .[test]
-    python -m pytest
-    trainsdr benchmark
+## Changing the code
+You only need this if you modify TrainSDR. It can be checked without a dongle or a train: `samples/` holds short
+radio recordings of real EOT transmissions, and `samples/truth.csv` lists what each one should decode to. From
+the repository folder:
 
-`samples/` holds short IQ captures of real transmissions (complex64, 1.024 Msps) and `truth.csv` with the
-expected results.
+    pip install -e ".[test]"
+    python -m pytest       # runs the automated tests
+    trainsdr benchmark     # decodes the recordings and reports how many were right
 
 ## License
 Copyright (c) 2026 John. GPL-3.0-or-later; see `LICENSE`.
