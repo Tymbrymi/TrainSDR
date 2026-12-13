@@ -7,8 +7,8 @@ pressure and motion state on 457.9375 MHz. TrainSDR listens for it with an inexp
 it, and publishes it over MQTT. Home Assistant does the alerting.
 
 > **Status: early.** Decoding live trains and notifying through MQTT and Home Assistant have been proven with the
-> listener running on Windows. The Linux installer, service and automatic recovery have **not yet been run on a
-> real Linux machine**.
+> listener running on Windows. The Linux installation and service have been confirmed on a real Linux PC.
+> Automatic recovery (USB reset and reboot) has **not yet been tried on real hardware**.
 
 ## What you need
 - An RTL-SDR dongle (developed with an RTL-SDR Blog V4) and an antenna for UHF. A quarter wave at this frequency
