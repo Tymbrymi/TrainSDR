@@ -3,16 +3,11 @@
 Get a Home Assistant notification when a train goes by.
 
 North American trains carry an **end-of-train (EOT) device** on the last car that radios its unit ID, brake pipe
-pressure and motion state on 457.9375 MHz. TrainSDR listens for it with an inexpensive RTL-SDR dongle, decodes
+pressure, motion state, and other information on 457.9375 MHz. TrainSDR listens for it with an inexpensive RTL-SDR dongle, decodes
 it, and publishes it over MQTT. Home Assistant does the alerting.
 
-> **Status: early.** Decoding live trains and notifying through MQTT and Home Assistant have been proven with the
-> listener running on Windows. The Linux installation and service have been confirmed on a real Linux PC.
-> Automatic recovery (USB reset and reboot) has **not yet been tried on real hardware**.
-
 ## What you need
-- An RTL-SDR dongle (developed with an RTL-SDR Blog V4) and an antenna for UHF. A quarter wave at this frequency
-  is about 16 cm; mount it vertically, high up, with a view toward the tracks.
+- An RTL-SDR dongle (developed with an RTL-SDR Blog V4) and an antenna.
 - A computer near the tracks, running Windows or Linux, with Python 3.11 or newer.
 - Home Assistant with an MQTT broker (for example the Mosquitto add-on).
 
@@ -122,6 +117,33 @@ Only one program can use the dongle at a time, so stop the service before runnin
 
 To update later, run `git -C /opt/trainsdr pull`, then the installer again. It keeps your service config.
 
+#### Without the install script
+These commands set up the same service by hand. First create the account and the service's config:
+
+    sudo useradd --system --groups plugdev trainsdr
+    sudo mkdir -p /etc/trainsdr
+    sudo cp /opt/trainsdr/trainsdr.toml /etc/trainsdr/trainsdr.toml
+    sudo chown trainsdr /etc/trainsdr/trainsdr.toml
+    sudo chmod 600 /etc/trainsdr/trainsdr.toml
+
+If you have no `trainsdr.toml` yet, copy `/opt/trainsdr/trainsdr.example.toml` instead and fill it in with
+`sudo nano /etc/trainsdr/trainsdr.toml`. Then test the connection, install the service and start it:
+
+    sudo -u trainsdr /opt/trainsdr/.venv/bin/trainsdr --config /etc/trainsdr/trainsdr.toml test-mqtt
+    sudo git config --system --add safe.directory /opt/trainsdr
+    sudo cp /opt/trainsdr/deploy/trainsdr.service /etc/systemd/system/
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now trainsdr
+
+The `git config` line lets the service report its version to Home Assistant. To update a service set up this way:
+
+    cd /opt/trainsdr
+    git pull
+    .venv/bin/pip install -e .
+    sudo cp deploy/trainsdr.service /etc/systemd/system/
+    sudo systemctl daemon-reload
+    sudo systemctl restart trainsdr
+
 #### What the installer changes on your machine
 It runs as root, so read this (and the script) first.
 
@@ -137,7 +159,7 @@ Once the service config has your settings, running the installer also enables th
 it. It does not install or remove any package or driver, reboot the machine, open any ports, or give the `trainsdr` account
 any `sudo` rights.
 
-To remove TrainSDR and its account (this deletes your config files too):
+To remove TrainSDR and its account, however you set it up (this deletes your config files too):
 
     sudo systemctl disable --now trainsdr
     sudo rm /etc/systemd/system/trainsdr.service
@@ -149,7 +171,7 @@ To remove TrainSDR and its account (this deletes your config files too):
 The driver and system packages are not touched.
 
 For a listener away from home, a VPN such as Tailscale lets it reach your broker without exposing anything to
-the internet. Do not put a Home Assistant access token on the listener; it does not need one.
+the internet.
 
 ## What gets published
 Sensors appear in Home Assistant automatically (MQTT discovery), one device per listener.
@@ -197,5 +219,9 @@ the repository folder:
     python -m pytest       # runs the automated tests
     trainsdr benchmark     # decodes the recordings and reports how many were right
 
+## Acknowledgements
+TrainSDR was inspired and made possible by Eric Reuter's [PyEOT](https://github.com/ereuter/PyEOT), a GNU Radio
+and Python decoder for EOT packets (GPL-3.0). Thank you, Eric.
+
 ## License
-Copyright (c) 2026 John. GPL-3.0-or-later; see `LICENSE`.
+Copyright (c) 2026 Tymbrymi. GPL-3.0-or-later; see `LICENSE`.
